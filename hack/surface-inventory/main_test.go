@@ -14,7 +14,7 @@ import (
 func fixtureTree() *cobra.Command {
 	root := &cobra.Command{Use: "tool", Annotations: map[string]string{cobra.CommandDisplayNameAnnotation: "kubectl kmoot"}}
 	root.PersistentFlags().String("context", "", "")
-	get := &cobra.Command{Use: "get", Run: func(*cobra.Command, []string) {}}
+	get := &cobra.Command{Use: "get", Aliases: []string{"g", "fetch"}, Run: func(*cobra.Command, []string) {}}
 	crews := &cobra.Command{Use: "crews", Run: func(*cobra.Command, []string) {}}
 	crews.Flags().StringP("output", "o", "", "")
 	crews.Flags().Bool("all", false, "")
@@ -25,12 +25,14 @@ func fixtureTree() *cobra.Command {
 
 func TestLinesWalkAndFormat(t *testing.T) {
 	want := []string{
+		"alias\tkmoot get\tfetch",
+		"alias\tkmoot get\tg",
 		"command\tkmoot",
 		"command\tkmoot get",
 		"command\tkmoot get crews",
-		"flag\tkmoot\t--context",
-		"flag\tkmoot get crews\t--all",
-		"flag\tkmoot get crews\t--output",
+		"flag\tkmoot\t--context\t",
+		"flag\tkmoot get crews\t--all\t",
+		"flag\tkmoot get crews\t--output\t-o",
 	}
 	if got := Lines(fixtureTree()); !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %q, want %q", got, want)
@@ -39,7 +41,7 @@ func TestLinesWalkAndFormat(t *testing.T) {
 
 func TestLinesListsAPersistentFlagOnlyWhereItIsDefined(t *testing.T) {
 	for _, line := range Lines(fixtureTree()) {
-		if line == "flag\tkmoot get\t--context" || line == "flag\tkmoot get crews\t--context" {
+		if strings.Contains(line, "kmoot get\t--context") || strings.Contains(line, "kmoot get crews\t--context") {
 			t.Fatalf("inherited flag listed again: %q", line)
 		}
 	}
@@ -69,8 +71,8 @@ func TestWriteOneLinePerEntry(t *testing.T) {
 	if err := write(&out, fixtureTree()); err != nil {
 		t.Fatal(err)
 	}
-	if got := bytes.Count(out.Bytes(), []byte("\n")); got != 6 {
-		t.Fatalf("got %d lines, want 6", got)
+	if got := bytes.Count(out.Bytes(), []byte("\n")); got != 8 {
+		t.Fatalf("got %d lines, want 8", got)
 	}
 }
 
@@ -103,5 +105,28 @@ func TestCommittedInventoryMatchesTheTree(t *testing.T) {
 	}
 	if out.String() != string(want) {
 		t.Fatal("architecture/surface/inventory.txt is stale; run: go run ./hack/surface-inventory > architecture/surface/inventory.txt")
+	}
+}
+
+func TestFlagLineCarriesTheShorthandOrAnEmptyColumn(t *testing.T) {
+	c := &cobra.Command{Use: "x"}
+	c.Flags().StringP("output", "o", "", "")
+	c.Flags().Bool("all", false, "")
+	got := Lines(c)
+	for _, want := range []string{"flag\tkmoot\t--output\t-o", "flag\tkmoot\t--all\t"} {
+		found := false
+		for _, line := range got {
+			found = found || line == want
+		}
+		if !found {
+			t.Fatalf("missing %q in %q", want, got)
+		}
+	}
+}
+
+func TestAliasesAreListedPerCommand(t *testing.T) {
+	c := &cobra.Command{Use: "x", Aliases: []string{"y"}}
+	if got := Lines(c); !reflect.DeepEqual(got, []string{"alias\tkmoot\ty", "command\tkmoot"}) {
+		t.Fatalf("got %q", got)
 	}
 }
