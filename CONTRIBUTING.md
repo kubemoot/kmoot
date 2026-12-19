@@ -26,6 +26,11 @@ clone with `pre-commit install --hook-type pre-push` (install
 [pre-commit](https://pre-commit.com) with `pipx install pre-commit`). pre-commit will not
 install while `make hooks` has set `core.hooksPath`; unset it first. CI stays the authority.
 
+The `no-silent-removal` check fails a pull request that removes a test, or a command or flag listed in
+`architecture/surface/inventory.txt`, without a recorded decision; regenerate the inventory with
+`go run ./hack/surface-inventory > architecture/surface/inventory.txt` in the same pull request. To remove one
+on purpose, say so in a commit: a `feat!:` subject, a `BREAKING CHANGE:` line, or a `Removes:` line naming it.
+
 A build from source reports the module or commit it was built from as its version. The
 released binaries carry the release version, stamped at build time.
 
