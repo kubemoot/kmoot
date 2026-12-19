@@ -25,7 +25,7 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: go.sum
       - name: Guard against silent removal
-        uses: kubemoot/release-actions/no-silent-removal@ad1d641d857d96564f1938e33150ccea7c72a8a2 # release-actions main (kubemoot/release-actions#51)
+        uses: kubemoot/release-actions/no-silent-removal@3ff5d288904f5c17d51fcd4f7283e2f0987731db # release-actions main (kubemoot/release-actions#52)
         with:
           inventory: architecture/surface/inventory.txt
           inventory-command: go run ./hack/surface-inventory
