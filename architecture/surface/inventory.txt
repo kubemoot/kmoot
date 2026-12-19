@@ -1,3 +1,26 @@
+alias	kmoot agent	agents
+alias	kmoot agent list	ls
+alias	kmoot archetype	archetypes
+alias	kmoot conversation	conv
+alias	kmoot conversation list	ls
+alias	kmoot crew	crews
+alias	kmoot crew list	ls
+alias	kmoot fitness	fit
+alias	kmoot fitness list	ls
+alias	kmoot mcp report	reports
+alias	kmoot mcp report list	ls
+alias	kmoot model	models
+alias	kmoot model footprint	resident
+alias	kmoot model list	ls
+alias	kmoot model server	modelserver
+alias	kmoot model server	modelservers
+alias	kmoot model server	servers
+alias	kmoot model server list	ls
+alias	kmoot moot list	ls
+alias	kmoot prompt	promptmodule
+alias	kmoot prompt	promptmodules
+alias	kmoot prompt	prompts
+alias	kmoot prompt list	ls
 command	kmoot
 command	kmoot agent
 command	kmoot agent add
@@ -78,226 +101,226 @@ command	kmoot prompt show
 command	kmoot status
 command	kmoot uninstall
 command	kmoot version
-flag	kmoot	--as
-flag	kmoot	--as-group
-flag	kmoot	--as-uid
-flag	kmoot	--as-user-extra
-flag	kmoot	--cache-dir
-flag	kmoot	--certificate-authority
-flag	kmoot	--client-certificate
-flag	kmoot	--client-key
-flag	kmoot	--cluster
-flag	kmoot	--context
-flag	kmoot	--disable-compression
-flag	kmoot	--insecure-skip-tls-verify
-flag	kmoot	--kubeconfig
-flag	kmoot	--namespace
-flag	kmoot	--proxy-url
-flag	kmoot	--request-timeout
-flag	kmoot	--server
-flag	kmoot	--tls-server-name
-flag	kmoot	--token
-flag	kmoot	--user
-flag	kmoot	--verbose
-flag	kmoot agent add	--category
-flag	kmoot agent add	--crew
-flag	kmoot agent add	--no-input
-flag	kmoot agent add	--purpose
-flag	kmoot agent add	--role
-flag	kmoot agent get	--output
-flag	kmoot agent list	--all-namespaces
-flag	kmoot agent list	--output
-flag	kmoot apply	--dry-run
-flag	kmoot apply	--filename
-flag	kmoot apply	--force
-flag	kmoot apply	--output
-flag	kmoot archetype list	--operator-namespace
-flag	kmoot archetype list	--output
-flag	kmoot conversation	--oidc-client-id
-flag	kmoot conversation	--oidc-issuer
-flag	kmoot conversation	--reason
-flag	kmoot conversation	--token-audience
-flag	kmoot conversation	--token-service-account
-flag	kmoot conversation artifact	--file
-flag	kmoot conversation ask	--conversation-id
-flag	kmoot conversation ask	--idle-timeout
-flag	kmoot conversation ask	--output
-flag	kmoot conversation ask	--quiet
-flag	kmoot conversation ask	--timeout
-flag	kmoot conversation delete	--dry-run
-flag	kmoot conversation delete	--force
-flag	kmoot conversation delete	--yes
-flag	kmoot conversation export	--json
-flag	kmoot conversation export	--operator-namespace
-flag	kmoot conversation export	--operator-service
-flag	kmoot conversation export	--output
-flag	kmoot conversation export	--output-file
-flag	kmoot conversation export	--report
-flag	kmoot conversation export	--time-zone
-flag	kmoot conversation get	--output
-flag	kmoot conversation list	--all
-flag	kmoot conversation list	--output
-flag	kmoot conversation placements	--idle-timeout
-flag	kmoot conversation placements	--output
-flag	kmoot conversation placements	--timeout
-flag	kmoot conversation replay	--idle-timeout
-flag	kmoot conversation replay	--output
-flag	kmoot conversation replay	--quiet
-flag	kmoot conversation replay	--timeout
-flag	kmoot conversation watch	--idle-timeout
-flag	kmoot conversation watch	--output
-flag	kmoot conversation watch	--quiet
-flag	kmoot conversation watch	--timeout
-flag	kmoot conversation workspace	--file
-flag	kmoot create	--archetype
-flag	kmoot create	--chart
-flag	kmoot create	--dir
-flag	kmoot create	--display-name
-flag	kmoot create	--members
-flag	kmoot create	--moot
-flag	kmoot create	--no-input
-flag	kmoot create	--output
-flag	kmoot create	--schema-url
-flag	kmoot create	--template
-flag	kmoot crew delete	--dry-run
-flag	kmoot crew delete	--force
-flag	kmoot crew delete	--ignore-not-found
-flag	kmoot crew delete	--output
-flag	kmoot crew delete	--yes
-flag	kmoot crew get	--output
-flag	kmoot crew init	--archetype
-flag	kmoot crew init	--chart
-flag	kmoot crew init	--dir
-flag	kmoot crew init	--display-name
-flag	kmoot crew init	--members
-flag	kmoot crew init	--moot
-flag	kmoot crew init	--no-input
-flag	kmoot crew init	--output
-flag	kmoot crew init	--schema-url
-flag	kmoot crew init	--template
-flag	kmoot crew list	--all-namespaces
-flag	kmoot crew list	--output
-flag	kmoot crew wait	--for
-flag	kmoot crew wait	--timeout
-flag	kmoot dashboard token	--duration
-flag	kmoot dashboard token	--token-audience
-flag	kmoot dashboard token	--token-service-account
-flag	kmoot delete	--dry-run
-flag	kmoot delete	--filename
-flag	kmoot delete	--ignore-not-found
-flag	kmoot delete	--output
-flag	kmoot delete	--yes
-flag	kmoot fitness download	--dashboard-namespace
-flag	kmoot fitness download	--dashboard-service
-flag	kmoot fitness download	--output
-flag	kmoot fitness download	--output-file
-flag	kmoot fitness get	--output
-flag	kmoot fitness list	--all-namespaces
-flag	kmoot fitness list	--output
-flag	kmoot fitness pause	--dry-run
-flag	kmoot fitness resume	--dry-run
-flag	kmoot fitness run	--crew
-flag	kmoot fitness run	--dry-run
-flag	kmoot fitness run	--filename
-flag	kmoot fitness run	--iterations
-flag	kmoot fitness run	--name
-flag	kmoot fitness run	--scenario
-flag	kmoot fitness run	--tier
-flag	kmoot fitness run	--timeout
-flag	kmoot fitness stop	--dry-run
-flag	kmoot fitness stop	--yes
-flag	kmoot info	--output
-flag	kmoot install	--accelerator-memory
-flag	kmoot install	--allow-unsigned
-flag	kmoot install	--ask
-flag	kmoot install	--ask-timeout
-flag	kmoot install	--chart
-flag	kmoot install	--chart-version
-flag	kmoot install	--download-timeout
-flag	kmoot install	--dry-run
-flag	kmoot install	--insecure-registry
-flag	kmoot install	--kind-name
-flag	kmoot install	--manifests
-flag	kmoot install	--mode
-flag	kmoot install	--model
-flag	kmoot install	--model-endpoint
-flag	kmoot install	--model-server
-flag	kmoot install	--new-kind
-flag	kmoot install	--plain
-flag	kmoot install	--readiness-timeout
-flag	kmoot install	--registry-auth
-flag	kmoot install	--rerun
-flag	kmoot install	--set
-flag	kmoot install	--source
-flag	kmoot install	--values
-flag	kmoot install	--version
-flag	kmoot install	--yes
-flag	kmoot login	--crew
-flag	kmoot login	--device
-flag	kmoot login	--no-browser
-flag	kmoot login	--oidc-client-id
-flag	kmoot login	--oidc-issuer
-flag	kmoot logout	--crew
-flag	kmoot logout	--oidc-client-id
-flag	kmoot logout	--oidc-issuer
-flag	kmoot mcp report get	--output
-flag	kmoot mcp report list	--all-namespaces
-flag	kmoot mcp report list	--output
-flag	kmoot mcp report pin	--author
-flag	kmoot mcp report pin	--dry-run
-flag	kmoot mcp report pin	--notes
-flag	kmoot mcp report pin	--verdict
-flag	kmoot mcp report unpin	--dry-run
-flag	kmoot memory add	--dry-run
-flag	kmoot memory add	--from-file
-flag	kmoot memory add	--scope
-flag	kmoot memory clear	--dry-run
-flag	kmoot memory clear	--scope
-flag	kmoot memory clear	--yes
-flag	kmoot memory delete	--dry-run
-flag	kmoot memory delete	--scope
-flag	kmoot memory delete	--yes
-flag	kmoot memory edit	--dry-run
-flag	kmoot memory edit	--from-file
-flag	kmoot memory edit	--scope
-flag	kmoot memory export	--dir
-flag	kmoot memory export	--operator-namespace
-flag	kmoot memory export	--operator-service
-flag	kmoot memory export	--origin
-flag	kmoot memory export	--output
-flag	kmoot memory export	--report
-flag	kmoot memory export	--scope
-flag	kmoot memory import	--dry-run
-flag	kmoot memory import	--file
-flag	kmoot memory import	--scope
-flag	kmoot model add	--capabilities
-flag	kmoot model add	--dry-run
-flag	kmoot model add	--model-server
-flag	kmoot model add	--parameters
-flag	kmoot model footprint	--all-namespaces
-flag	kmoot model footprint	--output
-flag	kmoot model list	--output
-flag	kmoot model server get	--output
-flag	kmoot model server list	--all-namespaces
-flag	kmoot model server list	--output
-flag	kmoot moot create	--dry-run
-flag	kmoot moot create	--namespace-pattern
-flag	kmoot moot delete	--dry-run
-flag	kmoot moot delete	--yes
-flag	kmoot moot get	--output
-flag	kmoot moot list	--output
-flag	kmoot prompt get	--output
-flag	kmoot prompt list	--all-namespaces
-flag	kmoot prompt list	--output
-flag	kmoot prompt show	--file
-flag	kmoot prompt show	--layers
-flag	kmoot status	--output
-flag	kmoot uninstall	--include-others
-flag	kmoot uninstall	--keep-cluster
-flag	kmoot uninstall	--plain
-flag	kmoot uninstall	--plan
-flag	kmoot uninstall	--timeout
-flag	kmoot uninstall	--yes
-flag	kmoot version	--client
-flag	kmoot version	--output
-flag	kmoot version	--short
+flag	kmoot	--as	
+flag	kmoot	--as-group	
+flag	kmoot	--as-uid	
+flag	kmoot	--as-user-extra	
+flag	kmoot	--cache-dir	
+flag	kmoot	--certificate-authority	
+flag	kmoot	--client-certificate	
+flag	kmoot	--client-key	
+flag	kmoot	--cluster	
+flag	kmoot	--context	
+flag	kmoot	--disable-compression	
+flag	kmoot	--insecure-skip-tls-verify	
+flag	kmoot	--kubeconfig	
+flag	kmoot	--namespace	-n
+flag	kmoot	--proxy-url	
+flag	kmoot	--request-timeout	
+flag	kmoot	--server	-s
+flag	kmoot	--tls-server-name	
+flag	kmoot	--token	
+flag	kmoot	--user	
+flag	kmoot	--verbose	-v
+flag	kmoot agent add	--category	
+flag	kmoot agent add	--crew	
+flag	kmoot agent add	--no-input	
+flag	kmoot agent add	--purpose	
+flag	kmoot agent add	--role	
+flag	kmoot agent get	--output	-o
+flag	kmoot agent list	--all-namespaces	-A
+flag	kmoot agent list	--output	-o
+flag	kmoot apply	--dry-run	
+flag	kmoot apply	--filename	-f
+flag	kmoot apply	--force	
+flag	kmoot apply	--output	-o
+flag	kmoot archetype list	--operator-namespace	
+flag	kmoot archetype list	--output	-o
+flag	kmoot conversation	--oidc-client-id	
+flag	kmoot conversation	--oidc-issuer	
+flag	kmoot conversation	--reason	
+flag	kmoot conversation	--token-audience	
+flag	kmoot conversation	--token-service-account	
+flag	kmoot conversation artifact	--file	-f
+flag	kmoot conversation ask	--conversation-id	
+flag	kmoot conversation ask	--idle-timeout	
+flag	kmoot conversation ask	--output	-o
+flag	kmoot conversation ask	--quiet	-q
+flag	kmoot conversation ask	--timeout	
+flag	kmoot conversation delete	--dry-run	
+flag	kmoot conversation delete	--force	
+flag	kmoot conversation delete	--yes	-y
+flag	kmoot conversation export	--json	
+flag	kmoot conversation export	--operator-namespace	
+flag	kmoot conversation export	--operator-service	
+flag	kmoot conversation export	--output	-o
+flag	kmoot conversation export	--output-file	
+flag	kmoot conversation export	--report	
+flag	kmoot conversation export	--time-zone	
+flag	kmoot conversation get	--output	-o
+flag	kmoot conversation list	--all	
+flag	kmoot conversation list	--output	-o
+flag	kmoot conversation placements	--idle-timeout	
+flag	kmoot conversation placements	--output	-o
+flag	kmoot conversation placements	--timeout	
+flag	kmoot conversation replay	--idle-timeout	
+flag	kmoot conversation replay	--output	-o
+flag	kmoot conversation replay	--quiet	-q
+flag	kmoot conversation replay	--timeout	
+flag	kmoot conversation watch	--idle-timeout	
+flag	kmoot conversation watch	--output	-o
+flag	kmoot conversation watch	--quiet	-q
+flag	kmoot conversation watch	--timeout	
+flag	kmoot conversation workspace	--file	-f
+flag	kmoot create	--archetype	
+flag	kmoot create	--chart	
+flag	kmoot create	--dir	
+flag	kmoot create	--display-name	
+flag	kmoot create	--members	
+flag	kmoot create	--moot	
+flag	kmoot create	--no-input	
+flag	kmoot create	--output	-o
+flag	kmoot create	--schema-url	
+flag	kmoot create	--template	
+flag	kmoot crew delete	--dry-run	
+flag	kmoot crew delete	--force	
+flag	kmoot crew delete	--ignore-not-found	
+flag	kmoot crew delete	--output	-o
+flag	kmoot crew delete	--yes	-y
+flag	kmoot crew get	--output	-o
+flag	kmoot crew init	--archetype	
+flag	kmoot crew init	--chart	
+flag	kmoot crew init	--dir	
+flag	kmoot crew init	--display-name	
+flag	kmoot crew init	--members	
+flag	kmoot crew init	--moot	
+flag	kmoot crew init	--no-input	
+flag	kmoot crew init	--output	-o
+flag	kmoot crew init	--schema-url	
+flag	kmoot crew init	--template	
+flag	kmoot crew list	--all-namespaces	-A
+flag	kmoot crew list	--output	-o
+flag	kmoot crew wait	--for	
+flag	kmoot crew wait	--timeout	
+flag	kmoot dashboard token	--duration	
+flag	kmoot dashboard token	--token-audience	
+flag	kmoot dashboard token	--token-service-account	
+flag	kmoot delete	--dry-run	
+flag	kmoot delete	--filename	-f
+flag	kmoot delete	--ignore-not-found	
+flag	kmoot delete	--output	-o
+flag	kmoot delete	--yes	-y
+flag	kmoot fitness download	--dashboard-namespace	
+flag	kmoot fitness download	--dashboard-service	
+flag	kmoot fitness download	--output	-o
+flag	kmoot fitness download	--output-file	
+flag	kmoot fitness get	--output	-o
+flag	kmoot fitness list	--all-namespaces	-A
+flag	kmoot fitness list	--output	-o
+flag	kmoot fitness pause	--dry-run	
+flag	kmoot fitness resume	--dry-run	
+flag	kmoot fitness run	--crew	
+flag	kmoot fitness run	--dry-run	
+flag	kmoot fitness run	--filename	-f
+flag	kmoot fitness run	--iterations	
+flag	kmoot fitness run	--name	
+flag	kmoot fitness run	--scenario	
+flag	kmoot fitness run	--tier	
+flag	kmoot fitness run	--timeout	
+flag	kmoot fitness stop	--dry-run	
+flag	kmoot fitness stop	--yes	-y
+flag	kmoot info	--output	-o
+flag	kmoot install	--accelerator-memory	
+flag	kmoot install	--allow-unsigned	
+flag	kmoot install	--ask	
+flag	kmoot install	--ask-timeout	
+flag	kmoot install	--chart	
+flag	kmoot install	--chart-version	
+flag	kmoot install	--download-timeout	
+flag	kmoot install	--dry-run	
+flag	kmoot install	--insecure-registry	
+flag	kmoot install	--kind-name	
+flag	kmoot install	--manifests	
+flag	kmoot install	--mode	
+flag	kmoot install	--model	
+flag	kmoot install	--model-endpoint	
+flag	kmoot install	--model-server	
+flag	kmoot install	--new-kind	
+flag	kmoot install	--plain	
+flag	kmoot install	--readiness-timeout	
+flag	kmoot install	--registry-auth	
+flag	kmoot install	--rerun	
+flag	kmoot install	--set	
+flag	kmoot install	--source	
+flag	kmoot install	--values	-f
+flag	kmoot install	--version	
+flag	kmoot install	--yes	-y
+flag	kmoot login	--crew	
+flag	kmoot login	--device	
+flag	kmoot login	--no-browser	
+flag	kmoot login	--oidc-client-id	
+flag	kmoot login	--oidc-issuer	
+flag	kmoot logout	--crew	
+flag	kmoot logout	--oidc-client-id	
+flag	kmoot logout	--oidc-issuer	
+flag	kmoot mcp report get	--output	-o
+flag	kmoot mcp report list	--all-namespaces	-A
+flag	kmoot mcp report list	--output	-o
+flag	kmoot mcp report pin	--author	
+flag	kmoot mcp report pin	--dry-run	
+flag	kmoot mcp report pin	--notes	
+flag	kmoot mcp report pin	--verdict	
+flag	kmoot mcp report unpin	--dry-run	
+flag	kmoot memory add	--dry-run	
+flag	kmoot memory add	--from-file	
+flag	kmoot memory add	--scope	
+flag	kmoot memory clear	--dry-run	
+flag	kmoot memory clear	--scope	
+flag	kmoot memory clear	--yes	-y
+flag	kmoot memory delete	--dry-run	
+flag	kmoot memory delete	--scope	
+flag	kmoot memory delete	--yes	-y
+flag	kmoot memory edit	--dry-run	
+flag	kmoot memory edit	--from-file	
+flag	kmoot memory edit	--scope	
+flag	kmoot memory export	--dir	
+flag	kmoot memory export	--operator-namespace	
+flag	kmoot memory export	--operator-service	
+flag	kmoot memory export	--origin	
+flag	kmoot memory export	--output	-o
+flag	kmoot memory export	--report	
+flag	kmoot memory export	--scope	
+flag	kmoot memory import	--dry-run	
+flag	kmoot memory import	--file	-f
+flag	kmoot memory import	--scope	
+flag	kmoot model add	--capabilities	
+flag	kmoot model add	--dry-run	
+flag	kmoot model add	--model-server	
+flag	kmoot model add	--parameters	
+flag	kmoot model footprint	--all-namespaces	-A
+flag	kmoot model footprint	--output	-o
+flag	kmoot model list	--output	-o
+flag	kmoot model server get	--output	-o
+flag	kmoot model server list	--all-namespaces	-A
+flag	kmoot model server list	--output	-o
+flag	kmoot moot create	--dry-run	
+flag	kmoot moot create	--namespace-pattern	
+flag	kmoot moot delete	--dry-run	
+flag	kmoot moot delete	--yes	-y
+flag	kmoot moot get	--output	-o
+flag	kmoot moot list	--output	-o
+flag	kmoot prompt get	--output	-o
+flag	kmoot prompt list	--all-namespaces	-A
+flag	kmoot prompt list	--output	-o
+flag	kmoot prompt show	--file	
+flag	kmoot prompt show	--layers	
+flag	kmoot status	--output	-o
+flag	kmoot uninstall	--include-others	
+flag	kmoot uninstall	--keep-cluster	
+flag	kmoot uninstall	--plain	
+flag	kmoot uninstall	--plan	
+flag	kmoot uninstall	--timeout	
+flag	kmoot uninstall	--yes	-y
+flag	kmoot version	--client	
+flag	kmoot version	--output	-o
+flag	kmoot version	--short	
