@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/kubemoot/kmoot/internal/client"
+	"github.com/kubemoot/kmoot/internal/testca"
 )
 
 // fakeAPIServer is an in-memory stand-in for the Kubernetes API server: discovery
@@ -51,8 +52,14 @@ type fakeAPIServer struct {
 	// openErr, when set, fails every port-forward to a Service.
 	openErr error
 
-	srv        *httptest.Server // the API server, over TLS so client-go keeps a kubeconfig token
-	gw         *httptest.Server // the same handlers over HTTP, for the gateway clients that need no CA
+	srv *httptest.Server // the API server, over TLS so client-go keeps a kubeconfig token
+	gw  *httptest.Server // the same handlers over HTTP, for the gateway clients that need no CA
+	// reportTLS is the same handlers over TLS with a certificate for the report Service that
+	// caPEM signed, as the operator serves it; caPEM is served as the install's CA ConfigMap.
+	reportTLS *httptest.Server
+	caPEM     string
+	// caRefuse, when set, answers the CA ConfigMap with this HTTP code instead.
+	caRefuse   int
 	kubeconfig string
 }
 
@@ -62,7 +69,11 @@ func (s *fakeAPIServer) openService(_ context.Context, namespace, service, port 
 	if s.openErr != nil {
 		return "", nil, s.openErr
 	}
-	return s.gw.URL + "/api/v1/namespaces/" + namespace + "/services/" + service + ":" + port + "/proxy", func() {}, nil
+	base := s.gw.URL
+	if namespace == defaultOperatorNamespace && service == defaultReportService {
+		base = s.reportTLS.URL
+	}
+	return base + "/api/v1/namespaces/" + namespace + "/services/" + service + ":" + port + "/proxy", func() {}, nil
 }
 
 // kubemootKinds maps each kubemoot.ai resource the fake serves to its kind.
@@ -105,6 +116,9 @@ func newFakeAPIServer(t *testing.T) *fakeAPIServer {
 	t.Cleanup(s.srv.Close)
 	s.gw = httptest.NewServer(s)
 	t.Cleanup(s.gw.Close)
+	ca := testca.New(t)
+	s.caPEM = ca.PEM
+	s.reportTLS = testca.Server(t, ca.Serving(t, defaultReportService+"."+defaultOperatorNamespace+".svc"), s)
 	s.kubeconfig = filepath.Join(t.TempDir(), "kubeconfig")
 	kc := `apiVersion: v1
 kind: Config
@@ -450,6 +464,10 @@ func (s *fakeAPIServer) serveCore(w http.ResponseWriter, r *http.Request, parts 
 	if s.serveSpecial(w, r, parts) {
 		return
 	}
+	if len(parts) == 3 && parts[1] == "configmaps" && parts[2] == client.InstallCAConfigMap {
+		s.serveInstallCA(w, parts[0])
+		return
+	}
 	if len(parts) < 2 || parts[1] != "services" {
 		writeStatus(w, http.StatusNotFound, "NotFound", "only services are served")
 		return
@@ -562,5 +580,18 @@ func writeNotFound(w http.ResponseWriter, plural, name string) {
 		"kind": "Status", "apiVersion": "v1", "status": "Failure",
 		"message": plural + `.kubemoot.ai "` + name + `" not found`, "reason": "NotFound", "code": http.StatusNotFound,
 		"details": map[string]any{"name": name, "group": "kubemoot.ai", "kind": plural},
+	})
+}
+
+// serveInstallCA answers a GET of the install's CA ConfigMap in ns with the fake's CA.
+func (s *fakeAPIServer) serveInstallCA(w http.ResponseWriter, ns string) {
+	if s.caRefuse != 0 {
+		writeStatus(w, s.caRefuse, http.StatusText(s.caRefuse), "the install CA ConfigMap is refused")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"kind": "ConfigMap", "apiVersion": "v1",
+		"metadata": map[string]any{"name": client.InstallCAConfigMap, "namespace": ns},
+		"data":     map[string]any{client.InstallCAKey: s.caPEM},
 	})
 }

@@ -106,10 +106,24 @@ func MintTokenFor(ctx context.Context, cs kubernetes.Interface, namespace, name 
 // (Caller.Bearer), or the kubeconfig's. It is set on the client's configuration and never
 // returned, printed, or logged.
 func (f *Factory) GatewayClient(ctx context.Context, namespace, service, port string) (rest.Interface, func(), error) {
+	return f.gatewayClient(ctx, namespace, service, port, nil)
+}
+
+// gatewayClient is the one way a client that sends the caller's token is opened: it checks the
+// caller, then runs prepare (when set) on the configuration before the caller's credentials are
+// set, so a check that prepare makes fails before any token is attached.
+func (f *Factory) gatewayClient(ctx context.Context, namespace, service, port string, prepare func(context.Context, *rest.Config) error) (rest.Interface, func(), error) {
 	if err := f.Caller.Validate(); err != nil {
 		return nil, nil, &CallerError{err}
 	}
-	return f.serviceClient(ctx, namespace, service, port, f.authenticateAsCaller)
+	return f.serviceClient(ctx, namespace, service, port, func(ctx context.Context, cfg *rest.Config) error {
+		if prepare != nil {
+			if err := prepare(ctx, cfg); err != nil {
+				return err
+			}
+		}
+		return f.authenticateAsCaller(ctx, cfg)
+	})
 }
 
 // authenticateAsCaller sets the caller's credentials on the gateway client's config.

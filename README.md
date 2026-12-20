@@ -568,7 +568,9 @@ aggregated report API (`reports.kubemoot.ai`), kmoot reaches it through the API 
 own kubeconfig, whatever it signs in with (a client certificate, OIDC or a token). Otherwise, or
 with `--operator-namespace`, `--operator-service` or `--token-service-account`, kmoot
 port-forwards to the report service (`kubemoot/kubemoot-operator-report`) with your kubeconfig
-token. Either way you need `get` on the Crew. After a download of
+token. The report service serves TLS, and kmoot verifies its certificate against the install's
+CA, published in the `kubemoot-ca` ConfigMap of the operator's namespace; that path also needs
+`get` on that ConfigMap. Either way you need `get` on the Crew. After a download of
 several conversations, kmoot prints each ID the manifest lists as refused, expired or failed.
 The file is written whole or not at all and never overwrites an existing one.
 
