@@ -71,7 +71,7 @@ func openReport(ctx context.Context, f *client.Factory, o conversationExportOpti
 			return rc, reportRoutes{aggregated: true}, noStop, nil
 		}
 	}
-	rc, stop, err := f.GatewayClient(ctx, o.opNamespace, o.opService, reportPort)
+	rc, stop, err := f.VerifiedGatewayClient(ctx, o.opNamespace, o.opService, reportPort, client.InstallCAConfigMap)
 	if err != nil {
 		return nil, reportRoutes{}, nil, explainReportOpen(f, err, o)
 	}
@@ -106,6 +106,9 @@ When the operator serves its aggregated report API (reports.kubemoot.ai), kmoot 
 through the API server with your own kubeconfig, whatever it signs in with. Otherwise, or
 with --operator-namespace, --operator-service or --token-service-account, kmoot port-forwards
 to the operator's report Service with your kubeconfig token, as the dashboard does for you.
+The Service serves TLS; kmoot verifies its certificate against the install's CA, which the
+operator publishes in the kubemoot-ca ConfigMap of its namespace, so you also need get on
+that ConfigMap.
 You need get on the Crew, and the operator checks it. Pass the full
 conversation IDs that "kubectl kmoot conversation list" prints, or a unique prefix of each.`, conversationexport.MaxBundle),
 		Example: `  kubectl kmoot conversation export homelab-pilot 6733c361-aa0c-4bde-85c6-e143af23b251 -n crew-homelab-pilot
@@ -405,6 +408,11 @@ func explainReportOpen(f *client.Factory, err error, o conversationExportOptions
 		return explainCaller(f, caller)
 	}
 	where := o.opNamespace + "/" + o.opService
+	var ca *client.InstallCAError
+	if errors.As(err, &ca) {
+		return clierr.New(fmt.Sprintf("could not verify the operator's report service %s: no usable install CA in ConfigMap %s/%s", where, ca.Namespace, ca.ConfigMap),
+			"kmoot checks the service's certificate against that CA before it sends your token; check that you may read it with: kubectl auth can-i get configmaps -n "+ca.Namespace, err)
+	}
 	if apierrors.IsForbidden(err) {
 		return clierr.New(fmt.Sprintf("you are not allowed to reach the operator's report service %s", where),
 			"kmoot port-forwards to it, which takes get on services, list on pods, and create on pods/portforward in "+o.opNamespace+"; check yours with: kubectl auth can-i create pods/portforward -n "+o.opNamespace, err)

@@ -205,6 +205,26 @@ func TestConversationExport_ReportServiceUnreachable(t *testing.T) {
 	}
 }
 
+func TestConversationExport_UnreadableInstallCASendsNothing(t *testing.T) {
+	for _, code := range []int{http.StatusForbidden, http.StatusNotFound} {
+		t.Run(http.StatusText(code), func(t *testing.T) {
+			s := newFakeAPIServer(t)
+			s.caRefuse = code
+			seen := serveExport(s, zipWith(t, `{}`))
+			_, _, err := s.kmoot(t, "conversation", "export", "demo", exportID1, "--operator-service", "kubemoot-operator-report")
+			if err == nil || !strings.Contains(errorText(err), "no usable install CA in ConfigMap kubemoot/kubemoot-ca") {
+				t.Fatalf("err = %v", err)
+			}
+			if !strings.Contains(errorText(err), "kubectl auth can-i get configmaps -n kubemoot") {
+				t.Errorf("err = %v, want the hint to check the ConfigMap", err)
+			}
+			if seen.headers != nil {
+				t.Error("the report service was called without a verified certificate")
+			}
+		})
+	}
+}
+
 func TestConversationExport_ResolvesPrefixesThroughTheGateway(t *testing.T) {
 	s := newFakeAPIServer(t)
 	s.setProxy("demo-discussion/api/v1/discussions/demo", func(w http.ResponseWriter, _ *http.Request) {
