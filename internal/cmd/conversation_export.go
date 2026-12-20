@@ -185,9 +185,9 @@ func validateExport(o conversationExportOptions) (crewscope.Scope, error) {
 // exportTargetError explains a file the export cannot be written to.
 func exportTargetError(path string, err error) error {
 	if errors.Is(err, fs.ErrExist) {
-		return clierr.New(fmt.Sprintf("%s already exists", path), "Nothing was written. Choose another file with -o, or remove it.", err)
+		return clierr.New(fmt.Sprintf("%s already exists", path), "Nothing was written. Choose another file with --output-file, or remove it.", err)
 	}
-	return clierr.New(fmt.Sprintf("cannot write %s", path), "Nothing was written. Choose a file in a directory that exists with -o.", err)
+	return clierr.New(fmt.Sprintf("cannot write %s", path), "Nothing was written. Choose a file in a directory that exists with --output-file.", err)
 }
 
 func defaultExportName(scope crewscope.Scope, ids []string) string {

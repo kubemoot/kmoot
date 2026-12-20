@@ -185,6 +185,9 @@ func TestConversationExport_RefusesToOverwriteAndBadFlags(t *testing.T) {
 	if err == nil || !strings.Contains(errorText(err), "already exists") {
 		t.Fatalf("err = %v", err)
 	}
+	if !strings.Contains(errorText(err), "--output-file") {
+		t.Errorf("err = %v, want the hint to name --output-file, as -o is the output format", err)
+	}
 	if b, _ := os.ReadFile(out); string(b) != "keep" {
 		t.Error("the existing file was overwritten")
 	}
@@ -271,6 +274,9 @@ func TestConversationExport_OutputInMissingDirectory(t *testing.T) {
 	_, _, err := s.kmoot(t, "conversation", "export", "demo", exportID1, "--output-file", filepath.Join(t.TempDir(), "missing", "x.zip"))
 	if err == nil || !strings.Contains(errorText(err), "cannot write") {
 		t.Fatalf("err = %v", err)
+	}
+	if !strings.Contains(errorText(err), "--output-file") {
+		t.Errorf("err = %v, want the hint to name --output-file", err)
 	}
 	if seen.query != nil {
 		t.Error("the operator was asked for an export that could not be written")
