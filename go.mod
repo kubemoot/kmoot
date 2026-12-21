@@ -1,6 +1,6 @@
 module github.com/kubemoot/kmoot
 
-go 1.27.4
+go 1.27.5
 
 require (
 	charm.land/bubbles/v2 v2.2.2
@@ -13,7 +13,7 @@ require (
 	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/gofrs/flock v0.13.2
 	github.com/google/go-containerregistry v0.22.1
-	github.com/kubemoot/kubemoot/operator v0.0.0-20261218224352-799942aecc7b
+	github.com/kubemoot/kubemoot/operator v0.0.0-20261221013213-1782ac1bd6e6
 	github.com/sigstore/sigstore-go v1.4.1
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0
