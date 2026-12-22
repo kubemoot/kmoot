@@ -20,8 +20,8 @@ import (
 
 // Medium tier (Staging, the platforms job): the real kubectl-kmoot binary, built for the host platform, runs
 // `install --dry-run` on a machine that has no helm and no kind, with an empty home. The dry run must print the plan
-// with the pinned versions, fetch nothing (the cache stays empty) and exit 0, also where Docker is not installed (the
-// hosted Windows and macOS runners): it says Docker is missing and does not crash. Where kind publishes no build
+// with the pinned versions, fetch nothing (the cache stays empty) and exit 0, also where Docker is not installed or does
+// not answer (hosted macOS and Windows runners): it says Docker is missing and does not crash. Where kind publishes no build
 // (windows/arm64) it must refuse, say why, and fetch nothing. Run it by hand with
 //
 //	go test -tags medium -run DryRun .
@@ -61,7 +61,8 @@ func pathWithout(path string, programs ...string) string {
 
 // hiddenPrograms is what the dry run must not find: helm and kind, and a Docker that is installed but does not answer.
 // The installer refuses such a Docker (internal/install tests that), and whether a hosted Windows runner has started
-// its Docker yet varies.
+// its Docker yet varies. Hiding a program drops its whole directory, /usr/bin on some Linux machines: the plan needs
+// nothing from there.
 func hiddenPrograms(ctx context.Context) []string {
 	hidden := []string{"helm", "kind"}
 	if !dockerAnswers(ctx) {
@@ -70,9 +71,12 @@ func hiddenPrograms(ctx context.Context) []string {
 	return hidden
 }
 
-// dockerAnswers says whether a Docker is installed and its engine answers.
+// dockerAnswers says whether a Docker is installed and its engine answers, asked the way the installer asks. The
+// timeout is a safety net for an engine that hangs.
 func dockerAnswers(ctx context.Context) bool {
-	return exec.CommandContext(ctx, dockerProgram, "info").Run() == nil
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	return exec.CommandContext(ctx, dockerProgram, "info", "--format", "{{.ServerVersion}}").Run() == nil
 }
 
 // dryRunEnv is the environment of the run: the machine's own, but with a PATH that holds none of the hidden programs, a home, a
