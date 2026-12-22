@@ -20,7 +20,8 @@ import (
 // Medium tier (Staging, the platforms job): the real kubectl-kmoot binary, built for the host platform, runs
 // `install --dry-run` on a machine that has no helm and no kind, with an empty home. The dry run must print the plan
 // with the pinned versions, fetch nothing (the cache stays empty) and exit 0, also where Docker is not installed (the
-// hosted Windows and macOS runners): it says Docker is missing and does not crash. Run it by hand with
+// hosted Windows and macOS runners): it says Docker is missing and does not crash. Where kind publishes no build
+// (windows/arm64) it must refuse, say why, and fetch nothing. Run it by hand with
 //
 //	go test -tags medium -run DryRun .
 //
@@ -151,8 +152,8 @@ func smallModelManifests(t *testing.T) string {
 	return dir
 }
 
-// runDryRun runs the built plugin's install --dry-run in home and returns what it printed; it must exit 0.
-func runDryRun(t *testing.T, binary, home string) string {
+// runDryRun runs the built plugin's install --dry-run in home and returns what it printed and how it ended.
+func runDryRun(t *testing.T, binary, home string) (string, error) {
 	t.Helper()
 	manifests := smallModelManifests(t)
 	ctx, cancel := context.WithTimeout(context.Background(), dryRunSafetyNet)
@@ -161,10 +162,8 @@ func runDryRun(t *testing.T, binary, home string) string {
 	cmd.Env = dryRunEnv(home)
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
-	if err := cmd.Run(); err != nil {
-		t.Fatalf("the dry run must exit 0: %v\n%s", err, out.String())
-	}
-	return out.String()
+	err := cmd.Run()
+	return out.String(), err
 }
 
 // fetchedUnder lists what the dry run left under home that looks like a fetched tool or its cache.
@@ -180,19 +179,47 @@ func fetchedUnder(t *testing.T, home string) []string {
 	return fetched
 }
 
-func TestRealDryRunPrintsThePlanAndFetchesNothing(t *testing.T) {
-	home := t.TempDir()
-	text := runDryRun(t, buildKmoot(t), home)
-	for _, want := range []string{
-		"Dry run: nothing was changed",
-		"helm " + toolcache.Version(toolcache.Helm), "kind " + toolcache.Version(toolcache.Kind), dryRunFetchesNot,
-	} {
+// expectText reports every want that text lacks.
+func expectText(t *testing.T, text string, wants ...string) {
+	t.Helper()
+	for _, want := range wants {
 		if !strings.Contains(text, want) {
-			t.Errorf("the plan lacks %q:\n%s", want, text)
+			t.Errorf("the output lacks %q:\n%s", want, text)
 		}
 	}
+}
+
+// expectPlan checks a dry run that ends well: the plan with the pinned versions, and a missing Docker named.
+func expectPlan(t *testing.T, text string, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatalf("the dry run must exit 0: %v\n%s", err, text)
+	}
+	expectText(t, text, "Dry run: nothing was changed",
+		"helm "+toolcache.Version(toolcache.Helm), "kind "+toolcache.Version(toolcache.Kind), dryRunFetchesNot)
 	if _, err := exec.LookPath("docker"); err != nil && !strings.Contains(strings.ToLower(text), "docker") {
 		t.Errorf("Docker is not installed and the plan does not say so:\n%s", text)
+	}
+}
+
+// expectNoKindRefusal checks the documented refusal on a platform kind publishes no build for (windows/arm64): a new
+// kind cluster cannot be made there, and the message says what to do instead.
+func expectNoKindRefusal(t *testing.T, text string, err error) {
+	t.Helper()
+	if err == nil {
+		t.Fatalf("kind has no build for this platform and the dry run did not refuse:\n%s", text)
+	}
+	expectText(t, text, "Nothing was changed", runtime.GOOS+"/"+runtime.GOARCH, "KUBEMOOT_KIND", "--context")
+}
+
+func TestRealDryRunPrintsThePlanAndFetchesNothing(t *testing.T) {
+	home := t.TempDir()
+	text, err := runDryRun(t, buildKmoot(t), home)
+	// Named, not read from the pins: a pin lost for another platform must fail here.
+	if runtime.GOOS == "windows" && runtime.GOARCH == "arm64" {
+		expectNoKindRefusal(t, text, err)
+	} else {
+		expectPlan(t, text, err)
 	}
 	for _, f := range fetchedUnder(t, home) {
 		t.Errorf("the dry run fetched %s", f)
