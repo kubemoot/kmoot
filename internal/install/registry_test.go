@@ -100,7 +100,7 @@ func TestHelmReadsTheAuthFileAndNoSecretReachesACommandLine(t *testing.T) {
 	o := registryOptions(t, nil)
 	rig, err := installWith(t, nil, nil, o)
 	expect(t, err == nil, "install: %v", err)
-	expect(t, rig.runner.has("helm", "upgrade --install kubemoot-operator", "--registry-config "+o.RegistryAuth, "--plain-http", "--insecure-skip-tls-verify"), "ran %v", rig.runner.ran())
+	expect(t, rig.runner.has("helm", "upgrade --install kubemoot-operator", "--registry-config "+o.RegistryAuth, "--plain-http"), "ran %v", rig.runner.ran())
 	expect(t, rig.runner.has("helm", "show crds", "--registry-config"), "show crds lacks the registry config")
 	for _, line := range rig.runner.ran() {
 		expectAbsent(t, line, testSecretToken, base64.StdEncoding.EncodeToString([]byte("robot$pull:"+testSecretToken)))

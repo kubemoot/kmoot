@@ -104,12 +104,21 @@ func (o Options) chartArgsFor(version string) []string {
 		args = append(args, "--version", version)
 	}
 	if o.InsecureRegistry {
-		args = append(args, "--plain-http", "--insecure-skip-tls-verify")
+		args = append(args, o.insecureFlag())
 	}
 	if o.RegistryAuth != "" {
 		args = append(args, "--registry-config", o.RegistryAuth)
 	}
 	return args
+}
+
+// insecureFlag is helm's flag for the registry of --source: plain HTTP (oci+http://) or a certificate that is not
+// checked (oci://). Never both: helm 4 then speaks HTTPS, and a registry on plain HTTP cannot answer.
+func (o Options) insecureFlag() string {
+	if parseSource(o.Source).plain {
+		return "--plain-http"
+	}
+	return "--insecure-skip-tls-verify"
 }
 
 // operatorArgs are the values the Kubemoot operator chart gets after the install's own: the registry of
