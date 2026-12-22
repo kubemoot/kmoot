@@ -199,6 +199,39 @@ func TestReadinessCheckEndsOnStateAndSendsNoModelCall(t *testing.T) {
 	expect(t, !rig.runner.has("chat", "generate", "--raw"), "the check called a model: %v", rig.runner.ran())
 }
 
+// doorCase is what the cluster holds of the door, and whether the door is ready with it.
+type doorCase struct {
+	objects []runtime.Object
+	want    bool
+}
+
+// expectDoor checks doorReady on each case, in a cluster with a pod that stays (door-new) and one that is stopping
+// (door-old).
+func expectDoor(t *testing.T, cases map[string]doorCase) {
+	t.Helper()
+	for name, c := range cases {
+		objects := append([]runtime.Object{doorPod("door-new", false), doorPod("door-old", true)}, c.objects...)
+		r := &run{cluster: newTestCluster(t, clusterOpts{objects: objects})}
+		got, err := r.doorReady(t.Context())
+		expect(t, err == nil && got == c.want, "%s: got %v, %v", name, got, err)
+	}
+}
+
+func TestDoorIsReadyOnlyWithAReadyEndpointOfItsOwnService(t *testing.T) {
+	done, fresh := doorDeployment(1, 1), doorEndpoint("door-new", true)
+	expectDoor(t, map[string]doorCase{
+		"no slice yet":                 {[]runtime.Object{done}, false},
+		"no endpoint yet":              {[]runtime.Object{done, endpointSlice("moot-door")}, false},
+		"an endpoint not ready":        {[]runtime.Object{done, endpointSlice("moot-door", doorEndpoint("door-new", false))}, false},
+		"another Service is ready":     {[]runtime.Object{done, endpointSlice("moot-store", fresh)}, false},
+		"another Service is not ready": {[]runtime.Object{done, endpointSlice("moot-door", fresh), endpointSlice("moot-store", doorEndpoint("door-old", false))}, true},
+		"its endpoint is ready":        {[]runtime.Object{done, endpointSlice("moot-door", fresh)}, true},
+		"no condition means ready":     {[]runtime.Object{done, endpointSlice("moot-door", map[string]any{"targetRef": map[string]any{"name": "door-new"}})}, true},
+		"an endpoint without a pod":    {[]runtime.Object{done, endpointSlice("moot-door", map[string]any{})}, false},
+		"not an endpoint":              {[]runtime.Object{done, endpointSlice("moot-door", "x")}, false},
+	})
+}
+
 func TestDoorIsReadyOnlyWhenItsRolloutIsDoneAndOnlyItsPodsAnswer(t *testing.T) {
 	fresh, stale := doorEndpoint("door-new", true), doorEndpoint("door-old", true)
 	slice := func(endpoints ...any) runtime.Object { return endpointSlice("moot-door", endpoints...) }
@@ -208,34 +241,17 @@ func TestDoorIsReadyOnlyWhenItsRolloutIsDoneAndOnlyItsPodsAnswer(t *testing.T) {
 		return s
 	}
 	done := doorDeployment(1, 1)
-	for name, c := range map[string]struct {
-		objects []runtime.Object
-		want    bool
-	}{
-		"no deployment yet":            {[]runtime.Object{slice(fresh)}, false},
-		"the old pod still answers":    {[]runtime.Object{doorDeployment(1, 0), slice(fresh)}, false},
-		"the old pod is not gone":      {[]runtime.Object{doorDeployment(2, 1), slice(fresh)}, false},
-		"no slice yet":                 {[]runtime.Object{done}, false},
-		"no endpoint yet":              {[]runtime.Object{done, slice()}, false},
-		"an endpoint not ready":        {[]runtime.Object{done, slice(doorEndpoint("door-new", false))}, false},
-		"another Service is ready":     {[]runtime.Object{done, endpointSlice("moot-store", fresh)}, false},
-		"the slice has both pods":      {[]runtime.Object{done, slice(stale, fresh)}, false},
-		"the slice has only the old":   {[]runtime.Object{done, slice(stale)}, false},
-		"the endpoint's pod is gone":   {[]runtime.Object{done, slice(doorEndpoint("door-gone", true))}, false},
-		"an endpoint without a pod":    {[]runtime.Object{done, slice(map[string]any{})}, false},
-		"not an endpoint":              {[]runtime.Object{done, slice("x")}, false},
-		"rolled out, its pod answers":  {[]runtime.Object{done, slice(fresh)}, true},
-		"no condition means ready":     {[]runtime.Object{done, slice(map[string]any{"targetRef": map[string]any{"name": "door-new"}})}, true},
-		"another Service is not ready": {[]runtime.Object{done, slice(fresh), endpointSlice("moot-store", stale)}, true},
-		"two IP families":              {[]runtime.Object{done, slice(fresh), second(fresh)}, true},
-		"one IP family lags":           {[]runtime.Object{done, slice(fresh), second(stale)}, false},
-		"an empty second slice":        {[]runtime.Object{done, slice(fresh), second()}, true},
-	} {
-		objects := append([]runtime.Object{doorPod("door-new", false), doorPod("door-old", true)}, c.objects...)
-		r := &run{cluster: newTestCluster(t, clusterOpts{objects: objects})}
-		got, err := r.doorReady(t.Context())
-		expect(t, err == nil && got == c.want, "%s: got %v, %v", name, got, err)
-	}
+	expectDoor(t, map[string]doorCase{
+		"no deployment yet":          {[]runtime.Object{slice(fresh)}, false},
+		"the old pod still answers":  {[]runtime.Object{doorDeployment(1, 0), slice(fresh)}, false},
+		"the old pod is not gone":    {[]runtime.Object{doorDeployment(2, 1), slice(fresh)}, false},
+		"the slice has both pods":    {[]runtime.Object{done, slice(stale, fresh)}, false},
+		"the slice has only the old": {[]runtime.Object{done, slice(stale)}, false},
+		"the endpoint's pod is gone": {[]runtime.Object{done, slice(doorEndpoint("door-gone", true))}, false},
+		"two IP families":            {[]runtime.Object{done, slice(fresh), second(fresh)}, true},
+		"one IP family lags":         {[]runtime.Object{done, slice(fresh), second(stale)}, false},
+		"an empty second slice":      {[]runtime.Object{done, slice(fresh), second()}, true},
+	})
 }
 
 func TestInstallDoesNotEndBeforeTheDoorIsReady(t *testing.T) {
