@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -34,6 +35,7 @@ const (
 	releaseCPUMemory = "memoryMiB: 6144" // what the test manifests declare for the CPU model server
 	smallCPUMemory   = "memoryMiB: 64"
 	pathVariable     = "PATH"
+	dockerProgram    = "docker"
 )
 
 // hasProgram says whether dir holds a program called name (with the .exe a Windows program carries).
@@ -46,20 +48,36 @@ func hasProgram(dir, name string) bool {
 	return false
 }
 
-// pathWithout is the PATH without the directories that hold a helm or a kind.
-func pathWithout(path string) string {
+// pathWithout is the PATH without the directories that hold one of the programs.
+func pathWithout(path string, programs ...string) string {
 	var keep []string
 	for _, dir := range filepath.SplitList(path) {
-		if !hasProgram(dir, "helm") && !hasProgram(dir, "kind") {
+		if !slices.ContainsFunc(programs, func(name string) bool { return hasProgram(dir, name) }) {
 			keep = append(keep, dir)
 		}
 	}
 	return strings.Join(keep, string(os.PathListSeparator))
 }
 
-// dryRunEnv is the environment of the run: the machine's own, but with a PATH that holds no helm or kind, a home, a
+// hiddenPrograms is what the dry run must not find: helm and kind, and a Docker that is installed but does not answer.
+// The installer refuses such a Docker (internal/install tests that), and whether a hosted Windows runner has started
+// its Docker yet varies.
+func hiddenPrograms(ctx context.Context) []string {
+	hidden := []string{"helm", "kind"}
+	if !dockerAnswers(ctx) {
+		hidden = append(hidden, dockerProgram)
+	}
+	return hidden
+}
+
+// dockerAnswers says whether a Docker is installed and its engine answers.
+func dockerAnswers(ctx context.Context) bool {
+	return exec.CommandContext(ctx, dockerProgram, "info").Run() == nil
+}
+
+// dryRunEnv is the environment of the run: the machine's own, but with a PATH that holds none of the hidden programs, a home, a
 // cache and a configuration directory that are empty and new, and no KUBEMOOT_HELM, KUBEMOOT_KIND or kubeconfig.
-func dryRunEnv(home string) []string {
+func dryRunEnv(home string, hidden []string) []string {
 	set := map[string]string{
 		"HOME": home, "USERPROFILE": home, "XDG_CACHE_HOME": filepath.Join(home, ".cache"), "XDG_CONFIG_HOME": filepath.Join(home, ".config"),
 		"LocalAppData": filepath.Join(home, "AppData", "Local"), "AppData": filepath.Join(home, "AppData", "Roaming"),
@@ -71,7 +89,7 @@ func dryRunEnv(home string) []string {
 		key, value, _ := strings.Cut(kv, "=")
 		switch {
 		case strings.EqualFold(key, pathVariable):
-			env = append(env, key+"="+pathWithout(value))
+			env = append(env, key+"="+pathWithout(value, hidden...))
 		case drop[strings.ToUpper(key)]:
 		default:
 			if _, ok := lookupFold(set, key); !ok {
@@ -153,13 +171,13 @@ func smallModelManifests(t *testing.T) string {
 }
 
 // runDryRun runs the built plugin's install --dry-run in home and returns what it printed and how it ended.
-func runDryRun(t *testing.T, binary, home string) (string, error) {
+func runDryRun(t *testing.T, binary, home string, hidden []string) (string, error) {
 	t.Helper()
 	manifests := smallModelManifests(t)
 	ctx, cancel := context.WithTimeout(context.Background(), dryRunSafetyNet)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, binary, "install", "--dry-run", "--yes", "--plain", "--new-kind", "--model-server", "cpu", "--manifests", manifests)
-	cmd.Env = dryRunEnv(home)
+	cmd.Env = dryRunEnv(home, hidden)
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
 	err := cmd.Run()
@@ -190,15 +208,15 @@ func expectText(t *testing.T, text string, wants ...string) {
 }
 
 // expectPlan checks a dry run that ends well: the plan with the pinned versions, and a missing Docker named.
-func expectPlan(t *testing.T, text string, err error) {
+func expectPlan(t *testing.T, text string, err error, noDocker bool) {
 	t.Helper()
 	if err != nil {
 		t.Fatalf("the dry run must exit 0: %v\n%s", err, text)
 	}
 	expectText(t, text, "Dry run: nothing was changed",
 		"helm "+toolcache.Version(toolcache.Helm), "kind "+toolcache.Version(toolcache.Kind), dryRunFetchesNot)
-	if _, err := exec.LookPath("docker"); err != nil && !strings.Contains(strings.ToLower(text), "docker") {
-		t.Errorf("Docker is not installed and the plan does not say so:\n%s", text)
+	if noDocker && !strings.Contains(strings.ToLower(text), dockerProgram) {
+		t.Errorf("Docker is missing and the plan does not say so:\n%s", text)
 	}
 }
 
@@ -214,12 +232,13 @@ func expectNoKindRefusal(t *testing.T, text string, err error) {
 
 func TestRealDryRunPrintsThePlanAndFetchesNothing(t *testing.T) {
 	home := t.TempDir()
-	text, err := runDryRun(t, buildKmoot(t), home)
+	hidden := hiddenPrograms(t.Context())
+	text, err := runDryRun(t, buildKmoot(t), home, hidden)
 	// Named, not read from the pins: a pin lost for another platform must fail here.
 	if runtime.GOOS == "windows" && runtime.GOARCH == "arm64" {
 		expectNoKindRefusal(t, text, err)
 	} else {
-		expectPlan(t, text, err)
+		expectPlan(t, text, err, slices.Contains(hidden, dockerProgram))
 	}
 	for _, f := range fetchedUnder(t, home) {
 		t.Errorf("the dry run fetched %s", f)
