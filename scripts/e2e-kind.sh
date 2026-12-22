@@ -6,8 +6,8 @@
 #
 # It creates a kind cluster with its own KUBECONFIG (your ~/.kube is never read or written) and its
 # own config directory, installs Kubemoot with the kmoot under test (`kubectl kmoot install`, as a user does:
-# NATS and its trust, CloudNativePG, the operator and the starter crew), then walks the life of a crew
-# with kmoot:
+# NATS and its trust, CloudNativePG, the operator and the starter crew), waits for the starter crew's resumes to be
+# indexed, then walks the life of a crew with kmoot:
 #   moot create, crew init (one coordinator), apply, agent add, crew list/get/describe, an update with apply, moot get,
 #   crew delete, moot delete, and a check with kubectl that nothing is left,
 # and ends with `kubectl kmoot uninstall` and a check that the cluster is clean.
@@ -142,10 +142,11 @@ km_shows() {
 diagnose() {
   echo "== diagnostics =="
   {
-    kubectl get moots,crews,agents,pods,deployments -A -o wide
+    kubectl get moots,crews,agents,ragsources,pods,deployments -A -o wide
     kubectl get crews -A -o yaml
     kubectl get events -n "${moot:-default}" --sort-by=.lastTimestamp | tail -n 40
     kubectl logs -n "${moot:-default}" deployment/moot-store --tail=40
+    kubectl logs -n hello -l app.kubernetes.io/component=indexer --tail=40
     kubectl logs -n kubemoot deployment/kubemoot-operator --tail=80
   } 2>&1 || true
 }
@@ -220,6 +221,11 @@ km install "${install_args[@]}"
 
 # Moots arrive with Kubemoot 0.98: an older release cannot run the walk.
 kubectl get crd moots.kubemoot.ai >/dev/null 2>&1 || skip "the installed Kubemoot has no Moot CRD"
+
+# The starter crew answers without its index, so only this shows that a new install's retrieval works: the indexer reached
+# the vector database as the Moot's own user and the embedding model answered.
+step "the starter crew's resumes are indexed"
+wait_for "the starter crew's index" kubectl wait ragsource crew-hello-resumes -n hello --for=condition=Ready --timeout=5s
 
 moot=e2e
 dir="${work}/crews"
