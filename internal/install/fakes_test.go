@@ -235,8 +235,35 @@ func readyObjects(server string) []runtime.Object {
 		obj("kubemoot.ai/v1alpha1", "Moot", "", "hello", map[string]any{"namespace": "hello"}, nil),
 		obj("kubemoot.ai/v1alpha1", "Crew", "hello", "hello", map[string]any{"ready": true, "agentCount": int64(1)}, nil),
 		obj("kubemoot.ai/v1alpha1", "Agent", "hello", "hello-a", map[string]any{"ready": true}, nil),
-		endpointSlice("moot-door", map[string]any{"conditions": map[string]any{"ready": true}}),
+		doorDeployment(1, 1),
+		doorPod("door-new", false),
+		endpointSlice("moot-door", doorEndpoint("door-new", true)),
 	}
+}
+
+// doorDeployment is the Deployment of the crew's door, made for one pod: how many pods it has in all, and how many of
+// them are of its latest rollout. Every pod is ready.
+func doorDeployment(total, updated int64) *unstructured.Unstructured {
+	return &unstructured.Unstructured{Object: map[string]any{"apiVersion": "apps/v1", "kind": "Deployment",
+		"metadata": map[string]any{"name": "moot-door", "namespace": "hello", "generation": int64(2)},
+		"spec":     map[string]any{"replicas": int64(1)},
+		"status": map[string]any{"observedGeneration": int64(2), "replicas": total, "updatedReplicas": updated,
+			"readyReplicas": total}}}
+}
+
+// doorPod is a pod of the door, stopping or not.
+func doorPod(name string, stopping bool) *unstructured.Unstructured {
+	meta := map[string]any{"name": name, "namespace": "hello"}
+	if stopping {
+		meta["deletionTimestamp"] = "2026-01-01T00:00:00Z"
+		meta["finalizers"] = []any{"test/keep"}
+	}
+	return &unstructured.Unstructured{Object: map[string]any{"apiVersion": "v1", "kind": "Pod", "metadata": meta}}
+}
+
+// doorEndpoint is an endpoint on a pod, ready or not.
+func doorEndpoint(pod string, ready bool) map[string]any {
+	return map[string]any{"conditions": map[string]any{"ready": ready}, "targetRef": map[string]any{"kind": "Pod", "name": pod}}
 }
 
 // endpointSlice is an EndpointSlice of a Service in the crew's namespace, with the endpoints given.
