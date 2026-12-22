@@ -206,6 +206,17 @@ func TestReleaseCandidateWithSourceAndOptInsWarnsAndProceeds(t *testing.T) {
 	expect(t, rec.Has("optin", "source") && rec.Has("optin", "allow-unsigned") && rec.Has("optin", "manifests-dir") && rec.Get("version") == "0.98.0-rc.5", "record: %v", rec.lines)
 }
 
+func TestTheSourceSchemePicksHelmsInsecureFlag(t *testing.T) {
+	for source, want := range map[string]string{
+		"oci+http://harbor.test/kubemoot": "--plain-http",
+		"oci://harbor.test/kubemoot":      "--insecure-skip-tls-verify",
+	} {
+		got := strings.Join(Options{Source: source, InsecureRegistry: true}.chartArgsFor(""), " ")
+		expect(t, got == want, "%s: %q, want %q", source, got, want)
+	}
+	expect(t, len(Options{Source: "oci://harbor.test/kubemoot"}.chartArgsFor("")) == 0, "no flag without --insecure-registry")
+}
+
 func TestPlainHTTPNeedsInsecureRegistry(t *testing.T) {
 	abs, _ := filepath.Abs("testdata/manifests")
 	o := Options{Version: "0.98.0-rc.5", Source: "oci+http://harbor.test/kubemoot", Manifests: abs}
@@ -214,7 +225,8 @@ func TestPlainHTTPNeedsInsecureRegistry(t *testing.T) {
 	o.InsecureRegistry = true
 	rig, err := installWith(t, nil, nil, o)
 	expect(t, err == nil, "install: %v", err)
-	expect(t, rig.runner.has("helm", "oci://harbor.test/kubemoot/charts/kubemoot-operator", "--plain-http", "--insecure-skip-tls-verify"), "ran %v", rig.runner.ran())
+	expect(t, rig.runner.has("helm", "oci://harbor.test/kubemoot/charts/kubemoot-operator", "--plain-http"), "ran %v", rig.runner.ran())
+	expect(t, !rig.runner.has("--insecure-skip-tls-verify"), "helm 4 speaks HTTPS when it gets both flags: %v", rig.runner.ran())
 	expectContains(t, flatten(rig.out.String()), "--insecure-registry: the registry is plain HTTP or not verified")
 	expect(t, rig.record(t, "prod").Has("optin", "insecure-registry"), "record")
 	_, err = installWith(t, nil, nil, Options{Source: "https://x"})
