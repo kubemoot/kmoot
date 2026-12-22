@@ -7,21 +7,33 @@ import (
 
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+
+	"github.com/kubemoot/kmoot/internal/door"
 )
 
-var gvrAgent = schema.GroupVersionResource{Group: crdGroup, Version: crdVersion, Resource: "agents"}
+var (
+	gvrAgent         = schema.GroupVersionResource{Group: crdGroup, Version: crdVersion, Resource: "agents"}
+	gvrEndpointSlice = schema.GroupVersionResource{Group: "discovery.k8s.io", Version: "v1", Resource: "endpointslices"}
+)
+
+// serviceNameLabel is the label Kubernetes sets on an EndpointSlice: the Service it belongs to.
+const serviceNameLabel = "kubernetes.io/service-name"
 
 // checkLabel is the words of the readiness check, the last step unless --ask puts a question after it.
 func (r *run) checkLabel() string { return "Checking that the crew is ready" }
 
 // check is the install's last step: it ends on state alone. The crew reports Ready, every one of its agents
-// is up and counted, and the model server answers and lists the models the crew uses. It sends the model no
-// call: a model is never warmed. It is bounded by --readiness-timeout.
+// is up and counted, the door that takes the questions has a ready endpoint, and the model server answers and
+// lists the models the crew uses. It sends the model no call: a model is never warmed. It is bounded by
+// --readiness-timeout.
 func (r *run) check(ctx context.Context) error {
 	return r.waitFor(ctx, wait{what: "The crew", look: "kubectl describe crew " + crewName + " -n " + crewNamespace,
 		pods: []string{crewNamespace},
 		ready: func(ctx context.Context) (bool, error) {
 			if ok, err := r.crewAgentsReady(ctx); !ok || err != nil {
+				return false, err
+			}
+			if ok, err := r.doorReady(ctx); !ok || err != nil {
 				return false, err
 			}
 			return r.modelsServed(ctx)
@@ -52,6 +64,36 @@ func (r *run) crewAgentsReady(ctx context.Context) (bool, error) {
 		}
 	}
 	return true, nil
+}
+
+// doorReady is true when the Service of the crew's door has a ready endpoint. The crew's status does not cover the
+// door, and a question asked before it is ready is refused ("no endpoints available").
+func (r *run) doorReady(ctx context.Context) (bool, error) {
+	slices, err := r.cluster.List(ctx, gvrEndpointSlice, crewNamespace)
+	if err != nil {
+		return false, err
+	}
+	for i := range slices {
+		if slices[i].GetLabels()[serviceNameLabel] == door.MootService && hasReadyEndpoint(slices[i].Object) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// hasReadyEndpoint is true when an endpoint of the EndpointSlice is ready; Kubernetes reads a missing condition as ready.
+func hasReadyEndpoint(slice map[string]any) bool {
+	endpoints, _, _ := unstructured.NestedSlice(slice, "endpoints")
+	for _, e := range endpoints {
+		endpoint, ok := e.(map[string]any)
+		if !ok {
+			continue
+		}
+		if ready, stated, _ := unstructured.NestedBool(endpoint, "conditions", "ready"); ready || !stated {
+			return true
+		}
+	}
+	return false
 }
 
 // modelsServed is true when the model server answers and has the chat model and the embedding model. A model

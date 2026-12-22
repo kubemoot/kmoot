@@ -197,7 +197,7 @@ func newTestCluster(t *testing.T, o clusterOpts) *KubeCluster {
 		crdObjs = append(crdObjs, &apiextv1.CustomResourceDefinition{ObjectMeta: metav1.ObjectMeta{Name: name}})
 	}
 	kinds := map[schema.GroupVersionResource]string{
-		gvrCNPGCluster: "ClusterList", gvrModelServer: "ModelServerList", gvrModel: "ModelList", gvrMoot: "MootList", gvrCrew: "CrewList", gvrPod: "PodList", gvrPVC: "PersistentVolumeClaimList", gvrEvent: "EventList", gvrEmbeddingModel: "EmbeddingModelList", gvrAgent: "AgentList",
+		gvrCNPGCluster: "ClusterList", gvrModelServer: "ModelServerList", gvrModel: "ModelList", gvrMoot: "MootList", gvrCrew: "CrewList", gvrPod: "PodList", gvrPVC: "PersistentVolumeClaimList", gvrEvent: "EventList", gvrEmbeddingModel: "EmbeddingModelList", gvrAgent: "AgentList", gvrEndpointSlice: "EndpointSliceList",
 	}
 	o.objects = append(o.objects, cnpgClusterCRDObject(!o.cnpgNotEstablished))
 	dyn := dynamicfake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(), kinds, o.objects...)
@@ -235,7 +235,15 @@ func readyObjects(server string) []runtime.Object {
 		obj("kubemoot.ai/v1alpha1", "Moot", "", "hello", map[string]any{"namespace": "hello"}, nil),
 		obj("kubemoot.ai/v1alpha1", "Crew", "hello", "hello", map[string]any{"ready": true, "agentCount": int64(1)}, nil),
 		obj("kubemoot.ai/v1alpha1", "Agent", "hello", "hello-a", map[string]any{"ready": true}, nil),
+		endpointSlice("moot-door", map[string]any{"conditions": map[string]any{"ready": true}}),
 	}
+}
+
+// endpointSlice is an EndpointSlice of a Service in the crew's namespace, with the endpoints given.
+func endpointSlice(service string, endpoints ...any) *unstructured.Unstructured {
+	return &unstructured.Unstructured{Object: map[string]any{"apiVersion": "discovery.k8s.io/v1", "kind": "EndpointSlice",
+		"metadata":  map[string]any{"name": service + "-abc", "namespace": "hello", "labels": map[string]any{"kubernetes.io/service-name": service}},
+		"endpoints": endpoints}}
 }
 
 // testDeps is a Deps whose every outside is a fake, and a record of what it was asked.

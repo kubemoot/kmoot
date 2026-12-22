@@ -2,9 +2,12 @@ package install
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"k8s.io/apimachinery/pkg/runtime"
 
 	"github.com/kubemoot/kmoot/internal/clierr"
 	"github.com/kubemoot/kmoot/internal/selfcmd"
@@ -194,6 +197,36 @@ func TestReadinessCheckEndsOnStateAndSendsNoModelCall(t *testing.T) {
 	expect(t, err == nil && ok, "ready crew and agents: %v %v", ok, err)
 	expect(t, hasModel([]string{"qwen3:8b-kubemoot", "nomic-embed-text:latest"}, "nomic-embed-text") && !hasModel([]string{"a:1"}, "b"), "hasModel")
 	expect(t, !rig.runner.has("chat", "generate", "--raw"), "the check called a model: %v", rig.runner.ran())
+}
+
+func TestDoorIsReadyOnlyWithAReadyEndpointOfItsOwnService(t *testing.T) {
+	ready := func(v bool) any { return map[string]any{"conditions": map[string]any{"ready": v}} }
+	for name, c := range map[string]struct {
+		slices []runtime.Object
+		want   bool
+	}{
+		"no slice yet":             {nil, false},
+		"no endpoint yet":          {[]runtime.Object{endpointSlice("moot-door")}, false},
+		"an endpoint not ready":    {[]runtime.Object{endpointSlice("moot-door", ready(false))}, false},
+		"another Service is ready": {[]runtime.Object{endpointSlice("moot-store", ready(true))}, false},
+		"one of two is ready":      {[]runtime.Object{endpointSlice("moot-door", ready(false), ready(true))}, true},
+		"no condition means ready": {[]runtime.Object{endpointSlice("moot-door", map[string]any{})}, true},
+		"not an endpoint":          {[]runtime.Object{endpointSlice("moot-door", "x")}, false},
+	} {
+		r := &run{cluster: newTestCluster(t, clusterOpts{objects: c.slices})}
+		got, err := r.doorReady(t.Context())
+		expect(t, err == nil && got == c.want, "%s: got %v, %v", name, got, err)
+	}
+}
+
+func TestInstallDoesNotEndBeforeTheDoorIsReady(t *testing.T) {
+	objs := slices.DeleteFunc(readyObjects("ollama-local"), func(o runtime.Object) bool {
+		return o.GetObjectKind().GroupVersionKind().Kind == "EndpointSlice"
+	})
+	rig := newRig(t, "ollama-local", depsOpts{cluster: newTestCluster(t, clusterOpts{objects: objs})})
+	err := rig.install("", Options{Context: "prod", ModelServer: "cpu", Yes: true, ReadinessTimeout: time.Minute})
+	expect(t, err != nil && strings.Contains(err.Error(), "Checking that the crew is ready"), "err = %v", err)
+	expectAbsent(t, rig.out.String(), "is installed (prod)")
 }
 
 func TestReadinessCheckWaitsForEveryAgentAndTheModels(t *testing.T) {
