@@ -84,7 +84,7 @@ func agentWaiting(name string, dep *unstructured.Unstructured, pods []unstructur
 	if dep == nil {
 		return waitingForAgent(name) + ": no deployment yet"
 	}
-	if why := rolloutWaiting(dep); why != "" {
+	if why := RolloutWaiting(dep); why != "" {
 		return waitingForAgent(name) + ": " + why
 	}
 	live := pods[:0:0]
@@ -109,10 +109,10 @@ func agentWaiting(name string, dep *unstructured.Unstructured, pods []unstructur
 	return waitingForAgent(name) + ": pod " + live[0].GetName() + " is not Ready (" + phase + ")"
 }
 
-// rolloutWaiting says what a Deployment's rollout still waits for, or "" when it is
+// RolloutWaiting says what a Deployment's rollout still waits for, or "" when it is
 // done: the controller saw the latest generation and updated, total and ready
 // replicas agree (and are at least one).
-func rolloutWaiting(dep *unstructured.Unstructured) string {
+func RolloutWaiting(dep *unstructured.Unstructured) string {
 	want, found, _ := unstructured.NestedInt64(dep.Object, "spec", "replicas")
 	if !found {
 		want = 1

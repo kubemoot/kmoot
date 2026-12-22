@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"strings"
 
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
+	"github.com/kubemoot/kmoot/internal/crewstate"
 	"github.com/kubemoot/kmoot/internal/door"
 )
 
@@ -23,7 +25,7 @@ const serviceNameLabel = "kubernetes.io/service-name"
 func (r *run) checkLabel() string { return "Checking that the crew is ready" }
 
 // check is the install's last step: it ends on state alone. The crew reports Ready, every one of its agents
-// is up and counted, the door that takes the questions has a ready endpoint, and the model server answers and
+// is up and counted, the door that takes the questions is rolled out and ready, and the model server answers and
 // lists the models the crew uses. It sends the model no call: a model is never warmed. It is bounded by
 // --readiness-timeout.
 func (r *run) check(ctx context.Context) error {
@@ -66,34 +68,71 @@ func (r *run) crewAgentsReady(ctx context.Context) (bool, error) {
 	return true, nil
 }
 
-// doorReady is true when the Service of the crew's door has a ready endpoint. The crew's status does not cover the
-// door, and a question asked before it is ready is refused ("no endpoints available").
+// doorReady is true when the crew's door is the one that stays: its Deployment's rollout is done, and every endpoint
+// of its Service is ready and on a pod that is not stopping. The crew's status does not cover the door. A question
+// asked before the door is ready is refused ("no endpoints available"), and one that reaches a pod the rollout is
+// replacing loses its answer when that pod stops.
 func (r *run) doorReady(ctx context.Context) (bool, error) {
-	slices, err := r.cluster.List(ctx, gvrEndpointSlice, crewNamespace)
+	deployment, err := r.cluster.Get(ctx, gvrDeployment, crewNamespace, door.MootService)
+	if apierrors.IsNotFound(err) {
+		return false, nil
+	}
 	if err != nil {
 		return false, err
 	}
-	for i := range slices {
-		if slices[i].GetLabels()[serviceNameLabel] == door.MootService && hasReadyEndpoint(slices[i].Object) {
-			return true, nil
+	if crewstate.RolloutWaiting(deployment) != "" {
+		return false, nil
+	}
+	endpoints, err := r.doorEndpoints(ctx)
+	if err != nil {
+		return false, err
+	}
+	for _, e := range endpoints {
+		if ok, err := r.endpointStays(ctx, e); !ok || err != nil {
+			return false, err
 		}
 	}
-	return false, nil
+	return len(endpoints) > 0, nil
 }
 
-// hasReadyEndpoint is true when an endpoint of the EndpointSlice is ready; Kubernetes reads a missing condition as ready.
-func hasReadyEndpoint(slice map[string]any) bool {
-	endpoints, _, _ := unstructured.NestedSlice(slice, "endpoints")
-	for _, e := range endpoints {
-		endpoint, ok := e.(map[string]any)
-		if !ok {
-			continue
-		}
-		if ready, stated, _ := unstructured.NestedBool(endpoint, "conditions", "ready"); ready || !stated {
-			return true
+// doorEndpoints is every endpoint of the door's Service (a Service with two IP families has a slice for each).
+func (r *run) doorEndpoints(ctx context.Context) ([]any, error) {
+	slices, err := r.cluster.List(ctx, gvrEndpointSlice, crewNamespace)
+	if err != nil {
+		return nil, err
+	}
+	var all []any
+	for i := range slices {
+		if slices[i].GetLabels()[serviceNameLabel] == door.MootService {
+			endpoints, _, _ := unstructured.NestedSlice(slices[i].Object, "endpoints")
+			all = append(all, endpoints...)
 		}
 	}
-	return false
+	return all, nil
+}
+
+// endpointStays is true when the endpoint is ready and its pod exists and is not stopping. The pod is read because
+// the EndpointSlice can lag behind it. Kubernetes reads a missing ready condition as ready.
+func (r *run) endpointStays(ctx context.Context, e any) (bool, error) {
+	endpoint, ok := e.(map[string]any)
+	if !ok {
+		return false, nil
+	}
+	if ready, stated, _ := unstructured.NestedBool(endpoint, "conditions", "ready"); stated && !ready {
+		return false, nil
+	}
+	name, _, _ := unstructured.NestedString(endpoint, "targetRef", "name")
+	if name == "" {
+		return false, nil
+	}
+	pod, err := r.cluster.Get(ctx, gvrPod, crewNamespace, name)
+	if apierrors.IsNotFound(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return pod.GetDeletionTimestamp() == nil, nil
 }
 
 // modelsServed is true when the model server answers and has the chat model and the embedding model. A model
