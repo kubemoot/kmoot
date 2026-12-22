@@ -138,12 +138,27 @@ km_shows() {
   grep -q -- "${want}" <<<"${shown}" || fail "${message}"
 }
 
+# diagnose: what the cluster says when a wait gives up, since the cluster is deleted on exit. It never fails.
+diagnose() {
+  echo "== diagnostics =="
+  {
+    kubectl get moots,crews,agents,pods,deployments -A -o wide
+    kubectl get crews -A -o yaml
+    kubectl get events -n "${moot:-default}" --sort-by=.lastTimestamp | tail -n 40
+    kubectl logs -n "${moot:-default}" deployment/moot-store --tail=40
+    kubectl logs -n kubemoot deployment/kubemoot-operator --tail=80
+  } 2>&1 || true
+}
+
 # wait_for LABEL COMMAND...: poll until COMMAND exits 0; the budget only stops a run that cannot finish.
 wait_for() {
   local label="$1"; shift
   local deadline=$(( $(date +%s) + WAIT_SECONDS ))
   until "$@" >/dev/null 2>&1; do
-    [ "$(date +%s)" -lt "${deadline}" ] || fail "gave up waiting for ${label}"
+    if [ "$(date +%s)" -ge "${deadline}" ]; then
+      diagnose
+      fail "gave up waiting for ${label}"
+    fi
     sleep 2
   done
 }

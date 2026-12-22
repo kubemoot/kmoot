@@ -141,5 +141,11 @@ check "a command that does not print it fails" grep -q 'FAILED: no demo$' <<<"${
 shows 3 demo
 check "a command that prints it and then fails, fails" grep -q 'no demo: the command failed' <<<"${out}"
 
+# wait_for and diagnose, taken from the script itself, against a kubectl that always fails.
+rc=0
+out="$(WAIT_SECONDS=0 bash -c 'set -euo pipefail; fail() { echo "e2e FAILED: $*" >&2; exit 1; }; kubectl() { echo "asked: $*"; return 1; }; eval "$1"; wait_for "the thing" false' _ "$(sed -n '/^diagnose() {/,/^}/p; /^wait_for() {/,/^}/p' "${script}")" 2>&1)" || rc=$?
+check "a wait that gives up fails and names what it waited for" test "${rc}:$(tail -n 1 <<<"${out}")" = "1:e2e FAILED: gave up waiting for the thing"
+check "it shows the operator's log first, also when kubectl fails" grep -q 'asked: logs -n kubemoot deployment/kubemoot-operator' <<<"${out}"
+
 [ "${failures}" = 0 ] || { echo "${failures} failed" >&2; exit 1; }
 echo "all passed"
