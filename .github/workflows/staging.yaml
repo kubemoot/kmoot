@@ -236,7 +236,8 @@ jobs:
           name: ${{ matrix.candidate }}
           path: ${{ runner.temp }}/candidate
 
-      # The installer files of the candidate's own commit (the export holds the chart and images).
+      # The installer files of the candidate's own commit (the export holds the chart and images). The checkout action
+      # refuses a path outside the workspace; go's ./... skips a directory whose name starts with a dot.
       - name: Fetch the candidate's quickstart files
         if: needs.plan.outputs.mode == 'candidate'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -244,7 +245,7 @@ jobs:
           repository: kubemoot/kubemoot
           ref: ${{ needs.candidate.outputs.rc_tag }}
           sparse-checkout: quickstart
-          path: ${{ runner.temp }}/kubemoot
+          path: .e2e/kubemoot
           persist-credentials: false
 
       - name: Run the end-to-end test
@@ -253,7 +254,7 @@ jobs:
           PINNED_VERSION: ${{ needs.plan.outputs.version }}
           CHART_INPUT: ${{ inputs.kubemoot_chart }}
           CANDIDATE: ${{ runner.temp }}/candidate
-          KUBEMOOT_SRC: ${{ runner.temp }}/kubemoot
+          KUBEMOOT_SRC: ${{ github.workspace }}/.e2e/kubemoot
           E2E_TARGET_FILE: ${{ runner.temp }}/e2e-target/e2e-target.txt
           E2E_PINNED_TOOLS: '1'
         run: |
