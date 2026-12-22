@@ -30,6 +30,8 @@ const (
 	dryRunSafetyNet  = 10 * time.Minute
 	dryRunManifests  = "internal/install/testdata/manifests"
 	dryRunFetchesNot = "a dry run fetches nothing"
+	releaseCPUMemory = "memoryMiB: 6144" // what the test manifests declare for the CPU model server
+	smallCPUMemory   = "memoryMiB: 64"
 	pathVariable     = "PATH"
 )
 
@@ -124,13 +126,35 @@ func filesUnder(t *testing.T, dir string) []string {
 	return files
 }
 
-// runDryRun runs the built plugin's install --dry-run in home and returns what it printed; it must exit 0.
-func runDryRun(t *testing.T, binary, home string) string {
+// smallModelManifests is a copy of the test manifests whose CPU model server declares little memory. The installer
+// refuses, also in a dry run, when the machine has less free memory than the install needs, and the free memory of a
+// hosted runner varies: the plan is under test here, and internal/install tests the refusal. The install's own 3 GiB
+// (install.BaseMemoryMiB) must still be free.
+func smallModelManifests(t *testing.T) string {
 	t.Helper()
-	manifests, err := filepath.Abs(dryRunManifests)
+	dir := filepath.Join(t.TempDir(), "manifests")
+	if err := os.CopyFS(dir, os.DirFS(dryRunManifests)); err != nil {
+		t.Fatal(err)
+	}
+	values := filepath.Join(dir, "operator-values.yaml")
+	text, err := os.ReadFile(values)
 	if err != nil {
 		t.Fatal(err)
 	}
+	if n := strings.Count(string(text), releaseCPUMemory); n != 1 {
+		t.Fatalf("%s holds %q %d times, want once", values, releaseCPUMemory, n)
+	}
+	small := strings.Replace(string(text), releaseCPUMemory, smallCPUMemory, 1)
+	if err := os.WriteFile(values, []byte(small), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+// runDryRun runs the built plugin's install --dry-run in home and returns what it printed; it must exit 0.
+func runDryRun(t *testing.T, binary, home string) string {
+	t.Helper()
+	manifests := smallModelManifests(t)
 	ctx, cancel := context.WithTimeout(context.Background(), dryRunSafetyNet)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, binary, "install", "--dry-run", "--yes", "--plain", "--new-kind", "--model-server", "cpu", "--manifests", manifests)
