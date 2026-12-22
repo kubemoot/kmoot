@@ -113,14 +113,29 @@ check_architecture() {
   done
 }
 
-# check_image_platform REF: an image loaded for the cluster must be for this machine's platform.
+# check_image_platform REF: an image loaded for the cluster must be for this machine's platform. It returns 1 for an
+# image to leave out: one under a final tag is already published, the candidate only refers to it (the dashboard's
+# verification image, off by default), and a pod that did run it would still fail the test.
 check_image_platform() {
   local got want
   want="linux/$(machine_arch)"
   got="$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$1")"
   echo "e2e image: $1 is ${got}"
   summary "e2e image: \`$1\` ${got}"
-  [ "${got}" = "${want}" ] || fail "image $1 is ${got}, this machine is ${want}"
+  [ -n "${got}" ] || fail "docker names no platform for the image $1"
+  [ "${got}" != "${want}" ] || return 0
+  if [[ "$1" =~ :[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo "e2e image: $1 is already published and has no ${want} build; not loaded"
+    return 1
+  fi
+  fail "image $1 is ${got}, this machine is ${want}"
+}
+
+# km_shows WANT MESSAGE ARGS...: fail with MESSAGE unless `kmoot ARGS` succeeds and prints WANT.
+km_shows() {
+  local want="$1" message="$2" shown; shift 2
+  shown="$(km "$@")" || fail "${message}: the command failed"
+  grep -q -- "${want}" <<<"${shown}" || fail "${message}"
 }
 
 # wait_for LABEL COMMAND...: poll until COMMAND exits 0; the budget only stops a run that cannot finish.
@@ -180,8 +195,7 @@ if [ -n "${KUBEMOOT_IMAGES_DIR:-}" ]; then
       *)
         loaded="$(docker load --input "${KUBEMOOT_IMAGES_DIR}/${tarball}" | sed -n 's/^Loaded image: //p' | head -n 1)"
         docker tag "${loaded}" "${ref}"
-        check_image_platform "${ref}"
-        kind load docker-image "${ref}" --name "${cluster}" ;;
+        if check_image_platform "${ref}"; then kind load docker-image "${ref}" --name "${cluster}"; fi ;;
     esac
   done <"${KUBEMOOT_IMAGES_DIR}/images.tsv"
 fi
@@ -199,8 +213,8 @@ mkdir -p "${dir}"  # crew init writes into an existing directory
 step "moot create ${moot}"
 km moot create "${moot}"
 wait_for "the Moot's namespace" kubectl get namespace "${moot}"
-km moot get "${moot}" | grep -q "${moot}" || fail "moot get does not show ${moot}"
-km moot list | grep -q "${moot}" || fail "moot list does not show ${moot}"
+km_shows "${moot}" "moot get does not show ${moot}" moot get "${moot}"
+km_shows "${moot}" "moot list does not show ${moot}" moot list
 km moot describe "${moot}" >/dev/null
 
 step "crew init and apply"
@@ -210,9 +224,9 @@ grep -q created "${work}/apply1" || fail "the first apply did not say created"
 wait_for "the Crew" kubectl get crew demo -n "${moot}"
 
 step "crew list, get, describe"
-km crew list -n "${moot}" | grep -q demo || fail "crew list does not show demo"
-km crew get demo -n "${moot}" -o yaml | grep -q "name: demo" || fail "crew get -o yaml"
-km crew get demo -n "${moot}" -o name | grep -q "demo" || fail "crew get -o name"
+km_shows demo "crew list does not show demo" crew list -n "${moot}"
+km_shows "name: demo" "crew get -o yaml" crew get demo -n "${moot}" -o yaml
+km_shows "demo" "crew get -o name" crew get demo -n "${moot}" -o name
 km crew describe demo -n "${moot}" >/dev/null
 
 step "update with apply"
@@ -221,13 +235,13 @@ grep -q unchanged "${work}/apply2" || fail "the second apply did not say unchang
 sed -i 's/^  description: .*/  description: "Changed by the e2e."/' "${dir}/demo/crew.yaml"
 km apply -f "${dir}/demo" | tee "${work}/apply3"
 grep -q configured "${work}/apply3" || fail "an apply after a change did not say configured"
-km crew get demo -n "${moot}" -o yaml | grep -q "Changed by the e2e" || fail "the update did not land"
+km_shows "Changed by the e2e" "the update did not land" crew get demo -n "${moot}" -o yaml
 
 step "agent add, then apply"
 km agent add pods --crew "${dir}/demo" --role tooler --purpose "Reads the pods of this namespace" --category kubernetes --no-input
 km apply -f "${dir}/demo" | tee "${work}/apply4"
 grep -q "demo-pods.*created" "${work}/apply4" || fail "the added agent was not created"
-km agent list -n "${moot}" | grep -q kubernetes || fail "agent list does not show the category"
+km_shows kubernetes "agent list does not show the category" agent list -n "${moot}"
 
 step "crew delete, moot delete"
 km crew delete demo -n "${moot}" --yes

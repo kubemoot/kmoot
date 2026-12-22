@@ -120,6 +120,26 @@ check "the image check names the platform" grep -q 'ghcr.io/kubemoot/x:1 is linu
 arch_run aarch64 arm64 linux/amd64 check_image_platform ghcr.io/kubemoot/x:1
 check "an amd64 image on an arm64 machine fails" test "${rc}" = 1
 check "the failure names both platforms" grep -q 'is linux/amd64, this machine is linux/arm64' <<<"${out}"
+arch_run aarch64 arm64 linux/amd64 check_image_platform ghcr.io/kubemoot/x:1.2.3-rc.4
+check "a candidate image of another platform fails" grep -q 'e2e FAILED' <<<"${out}"
+arch_run aarch64 arm64 linux/amd64 check_image_platform ghcr.io/kubemoot/x:1.2.3
+check "a published image of another platform is left out" test "${rc}" = 1
+check "leaving it out is said, and is no failure" grep -q 'x:1.2.3 is already published and has no linux/arm64 build; not loaded$' <<<"${out}"
+check "leaving it out does not end the test" test "$(grep -c 'e2e FAILED' <<<"${out}")" = 0
+arch_run aarch64 arm64 "" check_image_platform ghcr.io/kubemoot/x:1.2.3
+check "an image docker cannot describe fails" grep -q 'e2e FAILED' <<<"${out}"
+
+# km_shows, taken from the script itself, with a stub km that prints "demo" and exits with KM_RC.
+shows() {
+  rc=0
+  out="$(KM_RC="$1" bash -c 'fail() { echo "e2e FAILED: $*" >&2; exit 1; }; km() { echo demo; return "${KM_RC}"; }; eval "$1"; km_shows "$2" "no demo" crew list' _ "$(sed -n '/^km_shows() {/,/^}/p' "${script}")" "$2" 2>&1)" || rc=$?
+}
+shows 0 demo
+check "a command that prints the text passes" test "${rc}" = 0
+shows 0 other
+check "a command that does not print it fails" grep -q 'FAILED: no demo$' <<<"${out}"
+shows 3 demo
+check "a command that prints it and then fails, fails" grep -q 'no demo: the command failed' <<<"${out}"
 
 [ "${failures}" = 0 ] || { echo "${failures} failed" >&2; exit 1; }
 echo "all passed"
